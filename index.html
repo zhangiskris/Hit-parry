@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>彈反大叔 · 車站防撞大作戰</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#0b0e1a;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden;color:#fff;user-select:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;touch-action:none;cursor:pointer}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(5,8,20,.72);backdrop-filter:blur(4px);z-index:5;text-align:center;padding:20px}
+.hidden{display:none!important}
+h1{font-size:clamp(34px,8vw,58px);letter-spacing:.08em;text-shadow:0 4px 0 #b33,0 8px 24px #000}
+.sub{color:#ffd76a;font-weight:700;letter-spacing:.3em}
+.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:16px 20px;line-height:1.9;font-size:15px;max-width:440px}
+.btn{background:linear-gradient(180deg,#ffd76a,#f5a623);color:#3a2400;border:none;border-radius:999px;padding:15px 42px;font-size:20px;font-weight:900;letter-spacing:.1em;cursor:pointer;box-shadow:0 6px 0 #a86e00,0 12px 28px rgba(0,0,0,.5);font-family:inherit}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #a86e00}
+.btn2{background:rgba(255,255,255,.14);color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.4)}
+#cert{background:linear-gradient(160deg,#fffdf4,#f7ecd2);color:#333;border:6px double #b8860b;border-radius:8px;padding:26px 34px;max-width:430px;width:92vw;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+#cert h2{letter-spacing:.5em;font-size:26px;color:#7a5a00;margin-bottom:4px}
+#cert .seal{display:inline-block;border:3px solid #c0392b;color:#c0392b;border-radius:50%;width:64px;height:64px;line-height:58px;font-weight:900;transform:rotate(-12deg);margin-top:8px}
+#cert table{width:100%;border-collapse:collapse;margin:12px 0;font-size:16px}
+#cert td{padding:6px 4px;border-bottom:1px dashed #cbb}
+#cert td:last-child{text-align:right;font-weight:900}
+#titleRank{font-size:22px;font-weight:900;color:#b33}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+</style></head><body><div id="lock" style="position:fixed;inset:0;background:#0b0e1a;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:sans-serif;color:#fff">
+<div style="font-size:28px">🔒 私人遊戲</div>
+<input id="pw" type="password" placeholder="輸入密碼" style="padding:12px 16px;font-size:18px;border-radius:10px;border:1px solid #444;background:#161b2e;color:#fff;text-align:center">
+<button id="unlock" style="padding:12px 32px;font-size:18px;border-radius:10px;border:0;background:#f5b301;color:#111;font-weight:bold">進入</button>
+<div id="err" style="color:#ff6b6b;height:20px"></div></div>
+<script>
+(function(){var P="Chen1000";if(sessionStorage.getItem("parry-ok")==="1"){document.getElementById("lock").remove();return;}
+function go(){if(document.getElementById("pw").value===P){sessionStorage.setItem("parry-ok","1");document.getElementById("lock").remove();}else{document.getElementById("err").textContent="密碼錯誤";}}
+document.getElementById("unlock").onclick=go;document.getElementById("pw").addEventListener("keydown",function(e){if(e.key==="Enter")go();});})();
+</script>
+<div id="wrap"><canvas id="cv"></canvas></div>
+
+<div class="overlay" id="startScr">
+  <div class="sub">車 站 防 撞 大 作 戰</div>
+  <h1>彈反大叔</h1>
+  <div class="card">
+    🚶 你在車站大廳自動前進，人群迎面而來。<br>
+    💥 <b style="color:#ff8a8a">撞人大叔</b>會壓低肩膀衝向你——<br>
+    在他肩膀碰到你的<b>瞬間</b>點擊／按空白鍵彈反！<br>
+    🎩 一般路人與紳士會自己閃開，<b>不要亂按</b>（揮空有冷卻）。<br>
+    ⚠️ 小心假動作、連續衝撞與壯漢（要彈兩次）。<br>
+    ❤️ 被撞 3 次就出局。彈得越準，飛得越遠！
+  </div>
+  <button class="btn" id="startBtn">🎫 通過剪票口</button>
+</div>
+
+<div class="overlay hidden" id="endScr">
+  <div id="cert">
+    <h2>擊退證明書</h2>
+    <div style="color:#888;font-size:13px">茲證明持有人於車站大廳英勇彈反</div>
+    <table>
+      <tr><td>擊退人數</td><td id="cCount">0 人</td></tr>
+      <tr><td>總飛行距離</td><td id="cDist">0 m</td></tr>
+      <tr><td>最高連擊</td><td id="cCombo">0 連擊</td></tr>
+      <tr><td>PERFECT 次數</td><td id="cPerfect">0 次</td></tr>
+    </table>
+    <div>授予稱號</div><div id="titleRank">—</div>
+    <div class="seal">彈反</div>
+  </div>
+  <div class="row">
+    <button class="btn" id="againBtn">↻ 再來一次</button>
+    <button class="btn btn2" id="dlBtn">⬇ 下載證明書 PNG</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener('resize',resize);resize();
+
+// ---------- audio ----------
+let AC=null;
+function audio(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC;}
+function tone(f0,f1,dur,type,vol){try{const a=audio(),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0,a.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),a.currentTime+dur);g.gain.setValueAtTime(vol||.2,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+dur);}catch(e){}}
+function noise(dur,fc,vol){try{const a=audio(),b=a.createBuffer(1,a.sampleRate*dur,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=fc;const g=a.createGain();g.gain.value=vol;s.connect(f).connect(g).connect(a.destination);s.start();}catch(e){}}
+const sWhoosh=()=>noise(.18,1800,.12), sHit=p=>{noise(.25,900,.4);tone(p?220:140,40,.3,'triangle',.4);if(p)setTimeout(()=>tone(880,1320,.25,'sine',.2),60);},
+sHurt=()=>{tone(160,60,.35,'sawtooth',.3);noise(.2,500,.3);}, sWhiff=()=>noise(.12,3000,.06);
+
+// ---------- game state ----------
+const S={mode:'start',t:0,people:[],fly:[],parts:[],texts:[],spawnT:0,hp:3,combo:0,maxCombo:0,
+count:0,dist:0,perfects:0,shake:0,slow:0,cool:0,parryAnim:0,hurtFlash:0,walk:0,diff:0};
+const rand=(a,b)=>a+Math.random()*(b-a);
+const SUITS=['#2c3e63','#3a3a44','#5b3a3a','#2e4a3a','#4a3560','#264653','#6b4f2a'];
+const SKIN=['#f2c9a0','#e8b088','#d99a6c','#f6d7b8'];
+
+function spawn(){
+  const d=S.diff, r=Math.random();
+  let type='ped';
+  const atkP=Math.min(.42+d*.012,.68);
+  if(r<atkP)type='atk'; else if(r<atkP+.16)type='hat';
+  if(d>6&&type==='atk'&&Math.random()<.22)type='feint';
+  if(d>10&&type==='atk'&&Math.random()<.14)type='big';
+  const lane=type==='ped'||type==='hat'?rand(-1,1):rand(-.28,.28);
+  S.people.push({type,z:rand(46,54),lane,x:lane,speed:rand(7.5,9.5)+d*.35,
+    suit:SUITS[(Math.random()*SUITS.length)|0],skin:SKIN[(Math.random()*SKIN.length)|0],
+    bob:rand(0,6.28),hp:type==='big'?2:1,feinted:false,pauseT:0,dead:false,dodged:false,
+    scale:type==='big'?1.35:rand(.92,1.08),brief:Math.random()<.6});
+  if(d>8&&type==='atk'&&Math.random()<.3){ // consecutive attacker
+    setTimeout(()=>{if(S.mode==='play')S.people.push({type:'atk',z:50,lane:rand(-.25,.25),x:0,speed:10+d*.35,
+      suit:SUITS[(Math.random()*SUITS.length)|0],skin:SKIN[0],bob:0,hp:1,dead:false,dodged:false,scale:1,brief:true});},650);
+  }
+}
+function proj(z,lane){ // pseudo-3D projection
+  const horizon=H*.40, p=1/(1+z*.16);
+  const y=horizon+(H*.94-horizon)*Math.pow(p,.72);
+  const x=W/2+lane*W*.46*p;
+  return{x,y,s:p};
+}
+function addText(txt,x,y,color,size){S.texts.push({txt,x,y,color,size:size||40,t:0});}
+function burst(x,y,n,color){for(let i=0;i<n;i++)S.parts.push({x,y,vx:rand(-260,260),vy:rand(-340,60),t:0,life:rand(.4,.9),color,r:rand(2,6)});}
+
+function launch(p,perfect,chain){
+  p.dead=true;S.count++;S.combo++;S.maxCombo=Math.max(S.maxCombo,S.combo);
+  const pr=proj(Math.max(p.z,0),p.lane);
+  const dir=p.lane>=0?1:-1;
+  const power=perfect?1.55:1;
+  const distM=Math.round(rand(14,26)*power*(chain?0.7:1));
+  S.dist+=distM;
+  S.fly.push({x:pr.x,y:pr.y-90*pr.s*3,vx:dir*rand(180,340)*power,vy:-rand(520,760)*power,
+    rot:0,vr:rand(-9,9),s:pr.s*3*p.scale,suit:p.suit,skin:p.skin,brief:p.brief,hat:p.type==='hat',
+    bounces:0,distM,shown:false,chain:!!chain});
+  addText('+'+distM+'m',pr.x,pr.y-170*pr.s*3,'#ffd76a',26);
+  burst(pr.x,pr.y-80*pr.s*3,perfect?36:18,perfect?'#ffd76a':'#fff');
+}
+
+function parry(){
+  if(S.mode!=='play'||S.cool>0)return;
+  audio();S.parryAnim=1;
+  // nearest attacker in window: z in [-0.6, 3.4]; perfect z in [0.4,1.7]
+  let best=null;
+  for(const p of S.people){if(p.dead||p.dodged)continue;
+    if((p.type==='atk'||p.type==='feint'||p.type==='big')&&p.z<3.6&&p.z>-0.8){
+      if(!best||p.z<best.z)best=p;}}
+  if(!best){S.cool=.55;S.combo=0;sWhiff();addText('揮空！',W/2,H*.62,'#9fb4d8',30);return;}
+  const perfect=best.z>=0.35&&best.z<=1.75;
+  sHit(perfect);S.shake=perfect?16:9;
+  if(navigator.vibrate)navigator.vibrate(perfect?70:35);
+  if(perfect){S.perfects++;S.slow=.45;addText('PERFECT!',W/2,H*.34,'#ffd76a',54);}
+  else addText('GOOD',W/2,H*.34,'#7ee787',42);
+  if(best.hp>1){best.hp--;best.z=7;best.speed*=.92;S.combo++;S.maxCombo=Math.max(S.maxCombo,S.combo);
+    addText('還沒倒！再彈一次！',W/2,H*.44,'#ff8a8a',26);burst(W/2,H*.6,20,'#fff');return;}
+  launch(best,perfect,false);
+}
+function hurt(p){
+  p.dead=true;S.hp--;S.combo=0;S.shake=20;S.hurtFlash=1;sHurt();
+  if(navigator.vibrate)navigator.vibrate(160);
+  addText('被撞到了！',W/2,H*.36,'#ff5a5a',44);
+  if(S.hp<=0)gameOver();
+}
+function gameOver(){
+  S.mode='over';
+  document.getElementById('cCount').textContent=S.count+' 人';
+  document.getElementById('cDist').textContent=S.dist+' m';
+  document.getElementById('cCombo').textContent=S.maxCombo+' 連擊';
+  document.getElementById('cPerfect').textContent=S.perfects+' 次';
+  const score=S.count*100+S.dist+S.maxCombo*150+S.perfects*200;
+  document.getElementById('titleRank').textContent=
+    score>=6000?'🏆 車站彈反之神':score>=4000?'🥇 肩膀終結者':score>=2500?'🥈 防撞達人':
+    score>=1200?'🥉 通勤守護者':score>=500?'🚶 彈反見習生':'🧍 路人甲';
+  setTimeout(()=>document.getElementById('endScr').classList.remove('hidden'),700);
+}
+function start(){
+  Object.assign(S,{mode:'play',people:[],fly:[],parts:[],texts:[],spawnT:.4,hp:3,combo:0,
+    maxCombo:0,count:0,dist:0,perfects:0,shake:0,slow:0,cool:0,diff:0,t:0});
+  document.getElementById('startScr').classList.add('hidden');
+  document.getElementById('endScr').classList.add('hidden');
+  audio();
+}
+
+// ---------- drawing ----------
+function drawStation(){
+  const horizon=H*.40;
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#1a2340');g.addColorStop(horizon/H,'#2a3560');g.addColorStop(horizon/H+.01,'#3d4468');g.addColorStop(1,'#565e85');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // ceiling lights
+  for(let i=0;i<7;i++){const z=((i*7-(S.walk*2.2)%7)+49)%49,pr=proj(z,0);
+    ctx.fillStyle='rgba(255,240,190,'+(0.25+pr.s*.75)+')';
+    const w=W*.34*pr.s;ctx.fillRect(W/2-w/2,horizon-(horizon)*pr.s*.92,w,Math.max(2,7*pr.s));}
+  // floor tiles converging
+  ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=1;
+  for(let i=-6;i<=6;i++){ctx.beginPath();ctx.moveTo(W/2+i*W*.012,horizon);ctx.lineTo(W/2+i*W*.22,H);ctx.stroke();}
+  for(let i=0;i<12;i++){const z=((i*4.2-(S.walk*3.4)%4.2)+50)%50,pr=proj(z,0);
+    ctx.strokeStyle='rgba(255,255,255,'+(pr.s*.35)+')';
+    ctx.beginPath();ctx.moveTo(0,pr.y);ctx.lineTo(W,pr.y);ctx.stroke();}
+  // pillars + signs
+  for(let i=0;i<6;i++){const z=((i*9-(S.walk*2.6)%9)+54)%54;
+    for(const side of[-1,1]){const pr=proj(z,side*1.9),w=54*pr.s*3,hgt=(pr.y-horizon)*1.9;
+      ctx.fillStyle='#232c4e';ctx.fillRect(pr.x-w/2,pr.y-hgt,w,hgt);
+      ctx.fillStyle='#31406e';ctx.fillRect(pr.x-w/2,pr.y-hgt,w*.3,hgt);
+      if(i%2===0){ctx.fillStyle='#ffd76a';const sw=w*2.1,sh=26*pr.s*3;
+        ctx.fillRect(pr.x-sw/2,pr.y-hgt*.86,sw,sh);
+        ctx.fillStyle='#222';ctx.font='bold '+Math.max(6,15*pr.s*3)+'px sans-serif';
+        ctx.textAlign='center';ctx.fillText(side<0?'出口 →':'← 月台',pr.x,pr.y-hgt*.86+sh*.75);}}}
+  // center guide line
+  ctx.fillStyle='rgba(255,215,106,.5)';
+  ctx.beginPath();ctx.moveTo(W/2-3,horizon);ctx.lineTo(W/2+3,horizon);ctx.lineTo(W/2+W*.05,H);ctx.lineTo(W/2-W*.05,H);ctx.fill();
+}
+function drawPerson(x,y,s,p,rot,airborne){
+  ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);
+  const u=s; // unit ~ person height/3
+  const bob=airborne?0:Math.sin(p.bob)*3*u;
+  const lean=(p.type==='atk'||p.type==='feint'||p.type==='big')&&!airborne?Math.max(0,(14-p.z)/14)*.38:0;
+  ctx.rotate(lean*(p.lane>=0?-1:1)*0+lean); // shoulder lean forward (tilt)
+  // shadow
+  if(!airborne){ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(0,4*u,26*u,6*u,0,0,7);ctx.fill();}
+  // legs
+  const sw=airborne?.5:Math.sin(p.bob)*.55;
+  ctx.strokeStyle='#22242e';ctx.lineWidth=11*u;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-7*u,-52*u+bob);ctx.lineTo(-7*u+Math.sin(sw)*20*u,-4*u);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(7*u,-52*u+bob);ctx.lineTo(7*u-Math.sin(sw)*20*u,-4*u);ctx.stroke();
+  // torso suit
+  ctx.fillStyle=p.suit;
+  ctx.beginPath();ctx.moveTo(-24*u,-108*u+bob);ctx.lineTo(24*u,-108*u+bob);ctx.lineTo(19*u,-48*u+bob);ctx.lineTo(-19*u,-48*u+bob);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#f4f4f4';ctx.beginPath();ctx.moveTo(-8*u,-108*u+bob);ctx.lineTo(8*u,-108*u+bob);ctx.lineTo(0,-76*u+bob);ctx.fill();
+  ctx.fillStyle='#c0392b';ctx.fillRect(-2.5*u,-104*u+bob,5*u,26*u); // tie
+  // arms: attacker shoulder forward
+  ctx.strokeStyle=p.suit;ctx.lineWidth=10*u;
+  const atk=(p.type==='atk'||p.type==='feint'||p.type==='big')&&!airborne;
+  ctx.beginPath();ctx.moveTo(-22*u,-102*u+bob);
+  ctx.lineTo(atk?-34*u:-30*u,atk?-84*u+bob:-58*u+bob+Math.sin(p.bob)*6*u);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(22*u,-102*u+bob);
+  ctx.lineTo(30*u,-58*u+bob-Math.sin(p.bob)*6*u);ctx.stroke();
+  if(p.brief){ctx.fillStyle='#6b4a2a';ctx.fillRect(20*u,-62*u+bob,26*u,20*u);
+    ctx.strokeStyle='#4a3018';ctx.lineWidth=3*u;ctx.strokeRect(20*u,-62*u+bob,26*u,20*u);}
+  // head
+  ctx.fillStyle=p.skin;ctx.beginPath();ctx.arc(0,-126*u+bob,17*u,0,7);ctx.fill();
+  ctx.fillStyle='#333';ctx.beginPath();ctx.arc(0,-134*u+bob,17*u,Math.PI,0);ctx.fill(); // hair
+  if(p.type==='hat'){ctx.fillStyle='#1c1c22';ctx.fillRect(-24*u,-140*u+bob,48*u,5*u);ctx.fillRect(-14*u,-162*u+bob,28*u,24*u);}
+  // face
+  ctx.fillStyle='#222';
+  if(airborne){ // X X eyes
+    ctx.font='bold '+13*u+'px sans-serif';ctx.textAlign='center';
+    ctx.fillText('× ×',0,-122*u+bob);ctx.fillText('◯',0,-108*u+bob);
+  }else if(atk){ // angry brows
+    ctx.strokeStyle='#222';ctx.lineWidth=2.6*u;
+    ctx.beginPath();ctx.moveTo(-11*u,-130*u+bob);ctx.lineTo(-3*u,-125*u+bob);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(11*u,-130*u+bob);ctx.lineTo(3*u,-125*u+bob);ctx.stroke();
+    ctx.beginPath();ctx.arc(-6*u,-121*u+bob,2*u,0,7);ctx.arc(6*u,-121*u+bob,2*u,0,7);ctx.fill();
+    ctx.fillRect(-5*u,-112*u+bob,10*u,3*u);
+  }else{
+    ctx.beginPath();ctx.arc(-6*u,-124*u+bob,2*u,0,7);ctx.arc(6*u,-124*u+bob,2*u,0,7);ctx.fill();
+    ctx.strokeStyle='#222';ctx.lineWidth=2*u;ctx.beginPath();ctx.arc(0,-116*u+bob,6*u,.15*Math.PI,.85*Math.PI);ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawPlayer(){
+  const x=W/2,y=H*.985,u=Math.min(W,H)/300;
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(0,0,60*u,12*u,0,0,7);ctx.fill();
+  const bob=Math.abs(Math.sin(S.walk*6))*4*u;
+  // back of head + shoulders (over-shoulder view)
+  ctx.fillStyle='#31517d';ctx.beginPath();ctx.ellipse(0,-38*u+bob,72*u,52*u,0,Math.PI,0);ctx.fill();
+  ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(0,-104*u+bob,30*u,0,7);ctx.fill();
+  ctx.fillStyle='#2b2b33';ctx.beginPath();ctx.arc(0,-110*u+bob,30*u,Math.PI*.95,Math.PI*2.05);ctx.fill();
+  ctx.fillRect(-30*u,-112*u+bob,60*u,16*u);
+  // parry arm swing
+  if(S.parryAnim>0){const k=S.parryAnim;
+    ctx.strokeStyle='#31517d';ctx.lineWidth=20*u;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(52*u,-52*u+bob);
+    ctx.lineTo(52*u+Math.sin(k*Math.PI)*95*u,-52*u-Math.sin(k*Math.PI)*70*u+bob);ctx.stroke();
+    ctx.fillStyle='#f2c9a0';ctx.beginPath();
+    ctx.arc(52*u+Math.sin(k*Math.PI)*95*u,-52*u-Math.sin(k*Math.PI)*70*u+bob,13*u,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(255,215,106,'+(k*.9)+')';ctx.lineWidth=5*u;
+    ctx.beginPath();ctx.arc(30*u,-70*u,120*u,-.9,-.9+(1-k)*1.9);ctx.stroke();}
+  ctx.restore();
+}
+function drawHUD(){
+  ctx.textAlign='left';ctx.font='900 26px sans-serif';
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(12,12,196,86);
+  ctx.fillStyle='#fff';ctx.fillText('擊退 '+S.count+' 人',24,46);
+  ctx.font='700 19px sans-serif';ctx.fillStyle='#ffd76a';
+  ctx.fillText('飛行 '+S.dist+' m',24,76);
+  ctx.textAlign='right';ctx.font='26px sans-serif';
+  ctx.fillText('❤️'.repeat(Math.max(S.hp,0))+'🖤'.repeat(3-Math.max(S.hp,0)),W-18,44);
+  if(S.combo>=2){ctx.font='900 '+(30+Math.min(S.combo,10)*2)+'px sans-serif';
+    ctx.fillStyle='#ffd76a';ctx.strokeStyle='#7a4a00';ctx.lineWidth=4;
+    const t=S.combo+' 連擊！';ctx.strokeText(t,W-18,92);ctx.fillText(t,W-18,92);}
+  if(S.cool>0){ctx.textAlign='center';ctx.font='700 17px sans-serif';ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillText('揮空冷卻中…',W/2,H-14);}
+  // timing hint ring when attacker close
+  for(const p of S.people){if(p.dead||p.dodged)continue;
+    if((p.type==='atk'||p.type==='feint'||p.type==='big')&&p.z<9&&p.z>0){
+      const pr=proj(p.z,p.lane),inWin=p.z<3.6;
+      ctx.strokeStyle=inWin?'#ffd76a':'rgba(255,90,90,.8)';ctx.lineWidth=inWin?5:3;
+      ctx.beginPath();ctx.ellipse(pr.x,pr.y-60*pr.s*3,44*pr.s*3,72*pr.s*3,0,0,7);ctx.stroke();
+      if(inWin){ctx.textAlign='center';ctx.font='900 30px sans-serif';ctx.fillStyle='#ffd76a';
+        ctx.fillText('彈！',pr.x,pr.y-150*pr.s*3);}}}
+}
+
+// ---------- update ----------
+let last=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt=Math.min((now-last)/1000,.05);last=now;
+  if(S.slow>0){S.slow-=dt;dt*=.22;}
+  S.t+=dt;S.walk+=dt*(S.mode==='play'?1:.35);
+  S.shake=Math.max(0,S.shake-dt*46);S.cool=Math.max(0,S.cool-dt);
+  S.parryAnim=Math.max(0,S.parryAnim-dt*4.2);S.hurtFlash=Math.max(0,S.hurtFlash-dt*2.4);
+
+  if(S.mode==='play'){
+    S.diff+=dt*.14;
+    S.spawnT-=dt;
+    if(S.spawnT<=0){spawn();S.spawnT=Math.max(.55,1.35-S.diff*.05)*rand(.75,1.25);}
+    for(const p of S.people){
+      if(p.dead)continue;
+      p.bob+=dt*9;
+      if(p.type==='feint'&&!p.feinted&&p.z<11){p.feinted=true;p.pauseT=.55;addText('！？',W/2,H*.4,'#fff',30);}
+      if(p.pauseT>0){p.pauseT-=dt;if(p.pauseT<=0)p.speed*=1.9;}
+      else p.z-=p.speed*dt;
+      // pedestrians dodge aside
+      if((p.type==='ped'||p.type==='hat')&&p.z<9&&Math.abs(p.lane)<.55)
+        p.lane+= (p.lane>=0?1:-1)*dt*1.5;
+      if(p.z<=-0.8){
+        if(p.type==='ped'||p.type==='hat'){p.dead=true;sWhoosh();}
+        else hurt(p);
+      }
+    }
+    S.people=S.people.filter(p=>!p.dead);
+  }
+  // flying bodies
+  for(const f of S.fly){
+    f.vy+=1500*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=f.vr*dt;
+    const floor=H*.93;
+    if(f.y>floor&&f.vy>0){f.y=floor;f.vy*=-.42;f.vx*=.7;f.vr*=.6;f.bounces++;
+      if(Math.abs(f.vy)>160){noise(.12,700,.18);burst(f.x,floor,8,'#cfd6ff');}}
+    // chain: knock down people behind (still approaching, near flight path)
+    if(!f.chain&&S.mode==='play'){
+      for(const p of S.people){if(p.dead||p.type==='ped'||p.type==='hat')continue;
+        if(p.z>2&&p.z<26){const pr=proj(p.z,p.lane);
+          if(Math.abs(pr.x-f.x)<70&&Math.abs((pr.y-70*pr.s*3)-f.y)<110){
+            addText('連鎖擊倒！',pr.x,pr.y-150*pr.s*3,'#ff9ff3',30);sHit(false);
+            launch(p,false,true);}}}
+    }
+  }
+  S.fly=S.fly.filter(f=>f.y<H+260&&f.x>-320&&f.x<W+320&&!(f.bounces>3&&Math.abs(f.vy)<60));
+  for(const pt of S.parts){pt.t+=dt;pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.vy+=900*dt;}
+  S.parts=S.parts.filter(p=>p.t<p.life);
+  for(const t of S.texts){t.t+=dt;t.y-=46*dt;}
+  S.texts=S.texts.filter(t=>t.t<1.05);
+
+  // ---------- render ----------
+  ctx.save();
+  if(S.shake>0)ctx.translate(rand(-S.shake,S.shake),rand(-S.shake,S.shake));
+  drawStation();
+  const sorted=[...S.people].sort((a,b)=>b.z-a.z);
+  for(const p of sorted){const pr=proj(Math.max(p.z,0),p.lane);
+    drawPerson(pr.x,pr.y,pr.s*3*p.scale,p,0,false);}
+  drawPlayer();
+  for(const f of S.fly)drawPerson(f.x,f.y,f.s,{type:'atk',suit:f.suit,skin:f.skin,brief:f.brief,bob:0,lane:0,z:99},f.rot,true);
+  for(const pt of S.parts){ctx.globalAlpha=1-pt.t/pt.life;ctx.fillStyle=pt.color;
+    ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+  for(const t of S.texts){ctx.globalAlpha=Math.min(1,(1.05-t.t)*2.4);
+    ctx.font='900 '+t.size+'px sans-serif';ctx.textAlign='center';
+    ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=6;ctx.strokeText(t.txt,t.x,t.y);
+    ctx.fillStyle=t.color;ctx.fillText(t.txt,t.x,t.y);}
+  ctx.globalAlpha=1;
+  ctx.restore();
+  if(S.hurtFlash>0){ctx.fillStyle='rgba(255,40,40,'+(S.hurtFlash*.32)+')';ctx.fillRect(0,0,W,H);}
+  if(S.slow>0){const g=ctx.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.85);
+    g.addColorStop(0,'rgba(255,215,106,0)');g.addColorStop(1,'rgba(255,215,106,.4)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+  if(S.mode==='play'||S.mode==='over')drawHUD();
+}
+requestAnimationFrame(frame);
+
+// ---------- input ----------
+cv.addEventListener('pointerdown',e=>{e.preventDefault();parry();});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();
+  if(S.mode==='play')parry();}});
+document.getElementById('startBtn').onclick=start;
+document.getElementById('againBtn').onclick=start;
+document.getElementById('dlBtn').onclick=()=>{
+  const c=document.createElement('canvas');c.width=860;c.height=1080;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,1080);gr.addColorStop(0,'#fffdf4');gr.addColorStop(1,'#f3e5c3');
+  g.fillStyle=gr;g.fillRect(0,0,860,1080);
+  g.strokeStyle='#b8860b';g.lineWidth=6;g.strokeRect(28,28,804,1024);
+  g.lineWidth=2;g.strokeRect(46,46,768,988);
+  g.textAlign='center';g.fillStyle='#7a5a00';
+  g.font='900 64px "Noto Sans TC",sans-serif';g.fillText('擊 退 證 明 書',430,160);
+  g.fillStyle='#666';g.font='28px sans-serif';
+  g.fillText('茲證明持有人於車站大廳英勇彈反撞人大叔',430,220);
+  const rows=[['擊退人數',S.count+' 人'],['總飛行距離',S.dist+' m'],
+    ['最高連擊',S.maxCombo+' 連擊'],['PERFECT 次數',S.perfects+' 次']];
+  g.font='36px sans-serif';
+  rows.forEach((r,i)=>{const y=340+i*96;g.textAlign='left';g.fillStyle='#333';g.fillText(r[0],140,y);
+    g.textAlign='right';g.font='900 40px sans-serif';g.fillText(r[1],720,y);g.font='36px sans-serif';
+    g.strokeStyle='#cbb';g.setLineDash([6,6]);g.beginPath();g.moveTo(140,y+26);g.lineTo(720,y+26);g.stroke();g.setLineDash([]);});
+  g.textAlign='center';g.fillStyle='#333';g.font='30px sans-serif';g.fillText('授予稱號',430,780);
+  g.fillStyle='#b33';g.font='900 54px sans-serif';
+  g.fillText(document.getElementById('titleRank').textContent,430,852);
+  g.strokeStyle='#c0392b';g.lineWidth=5;g.beginPath();g.arc(680,940,62,0,7);g.stroke();
+  g.fillStyle='#c0392b';g.font='900 40px sans-serif';g.fillText('彈反',680,955);
+  g.fillStyle='#888';g.font='24px sans-serif';g.fillText('彈反大叔 · 車站防撞大作戰',430,1000);
+  const a=document.createElement('a');a.download='擊退證明書.png';a.href=c.toDataURL('image/png');a.click();
+};
+</script></body></html>
